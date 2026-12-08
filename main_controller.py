@@ -409,7 +409,7 @@ def run_controller(args: argparse.Namespace) -> None:
 
                 for line in bridge.read_lines():
                     bridge.last_status = line
-                    if line.startswith("FORCE,") or line.startswith("DONE,"):
+                    if line.startswith("FORCE,"):
                         kv = parse_kv_telemetry(line)
                         if "measured_n" in kv:
                             try:
@@ -417,14 +417,17 @@ def run_controller(args: argparse.Namespace) -> None:
                                 if val >= 0:
                                     bridge.live_force_n = val
                                     if pending_trial is not None:
-                                        pending_trial.measured_force_n = val
+                                        if pending_trial.measured_force_n is None or val >= pending_trial.measured_force_n:
+                                            pending_trial.measured_force_n = val
                             except ValueError:
                                 pass
                         if "adc" in kv:
                             try:
-                                bridge.live_adc = int(kv["adc"])
+                                adc_val = int(kv["adc"])
+                                bridge.live_adc = adc_val
                                 if pending_trial is not None:
-                                    pending_trial.fsr_adc = bridge.live_adc
+                                    if pending_trial.fsr_adc is None or adc_val >= pending_trial.fsr_adc:
+                                        pending_trial.fsr_adc = adc_val
                             except ValueError:
                                 pass
                         if pending_trial is not None and "angle" in kv:
@@ -437,13 +440,39 @@ def run_controller(args: argparse.Namespace) -> None:
                                 pending_trial.pwm_us = int(kv["pwm_us"])
                             except ValueError:
                                 pass
-                        if line.startswith("FORCE,") and kv.get("stage") == "HOLDING":
+                        if kv.get("stage") == "HOLDING":
                             bridge.holding = True
                             bridge.busy = False
-                        elif line.startswith("DONE,"):
-                            bridge.busy = False
-                            bridge.busy_since = 0.0
-                            bridge.holding = False
+                    elif line.startswith("DONE,"):
+                        bridge.busy = False
+                        bridge.busy_since = 0.0
+                        bridge.holding = False
+                        kv = parse_kv_telemetry(line)
+                        if pending_trial is not None:
+                            if "measured_n" in kv:
+                                try:
+                                    val = float(kv["measured_n"])
+                                    if val >= 0 and (pending_trial.measured_force_n is None or val > pending_trial.measured_force_n):
+                                        pending_trial.measured_force_n = val
+                                except ValueError:
+                                    pass
+                            if "adc" in kv:
+                                try:
+                                    adc_val = int(kv["adc"])
+                                    if pending_trial.fsr_adc is None or adc_val > pending_trial.fsr_adc:
+                                        pending_trial.fsr_adc = adc_val
+                                except ValueError:
+                                    pass
+                            if "angle" in kv and pending_trial.servo_angle_deg is None:
+                                try:
+                                    pending_trial.servo_angle_deg = int(kv["angle"])
+                                except ValueError:
+                                    pass
+                            if "pwm_us" in kv and pending_trial.pwm_us is None:
+                                try:
+                                    pending_trial.pwm_us = int(kv["pwm_us"])
+                                except ValueError:
+                                    pass
 
                 if bridge.busy and bridge.busy_since > 0.0 and (time.perf_counter() - bridge.busy_since) > 20.0:
                     bridge.busy = False

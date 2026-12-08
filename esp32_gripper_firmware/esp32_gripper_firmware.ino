@@ -156,6 +156,9 @@ bool autoPickUnlocked = (SERVO_CALIBRATION_CONFIRMED == 1);
 GripState gripState = GRIP_IDLE;
 const ObjectClassSpec* activeSpec = nullptr;
 float activeTargetForceN = 0.0f;
+float peakGripForceN = -1.0f;
+int peakGripAdc = -1;
+int lockedGripAngle = GRIPPER_OPEN_ANGLE;
 float filteredAdc = 0.0f;
 bool emaInitialized = false;
 unsigned long lastHoldSampleMs = 0;
@@ -506,6 +509,14 @@ void releaseAndReturnHome() {
   gripState = GRIP_RELEASING;
   int adc = -1;
   float preReleaseN = readCalibratedForceN(&adc);
+  if (preReleaseN > peakGripForceN) {
+    peakGripForceN = preReleaseN;
+    peakGripAdc = adc;
+  }
+  int reportAngle = (lockedGripAngle != GRIPPER_OPEN_ANGLE) ? lockedGripAngle : currentPose.j[5];
+  float reportForceN = (peakGripForceN >= 0.0f) ? peakGripForceN : preReleaseN;
+  int reportAdc = (peakGripAdc >= 0) ? peakGripAdc : adc;
+
   if (!moveSingleServoSmooth(6, GRIPPER_OPEN_ANGLE, GRIP_STEP_DELAY_MS)) return;
   if (!safeDelay(150)) return;
   if (activeSpec) {
@@ -519,16 +530,19 @@ void releaseAndReturnHome() {
   Serial.print(",target_n=");
   Serial.print(activeTargetForceN, 2);
   Serial.print(",measured_n=");
-  Serial.print(preReleaseN, 3);
+  Serial.print(reportForceN, 3);
   Serial.print(",pwm_us=");
-  Serial.print(angleToPulseUs(currentPose.j[5]));
+  Serial.print(angleToPulseUs(reportAngle));
   Serial.print(",angle=");
-  Serial.print(currentPose.j[5]);
+  Serial.print(reportAngle);
   Serial.print(",adc=");
-  Serial.println(adc);
+  Serial.println(reportAdc);
 
   activeSpec = nullptr;
   activeTargetForceN = 0.0f;
+  peakGripForceN = -1.0f;
+  peakGripAdc = -1;
+  lockedGripAngle = GRIPPER_OPEN_ANGLE;
   gripState = GRIP_IDLE;
 }
 
@@ -548,6 +562,9 @@ void executeClosedLoopGrasp(const ObjectClassSpec* spec, float targetForceN) {
 
   activeSpec = spec;
   activeTargetForceN = targetForceN;
+  peakGripForceN = -1.0f;
+  peakGripAdc = -1;
+  lockedGripAngle = GRIPPER_OPEN_ANGLE;
   int preAdc = -1;
   float preForceN = readCalibratedForceN(&preAdc);
 
@@ -574,6 +591,10 @@ void executeClosedLoopGrasp(const ObjectClassSpec* spec, float targetForceN) {
   float gripForceN = -1.0f;
   int gripAdc = -1;
   if (!closeGripUntilTargetForce(spec, targetForceN, &gripForceN, &gripAdc)) return;
+  lockedGripAngle = currentPose.j[5];
+  peakGripForceN = gripForceN;
+  peakGripAdc = gripAdc;
+  if (!safeDelay(150)) return;  // Let pad contact & servo torque settle before lift
   emitForceTelemetry("GRIP_LOCKED", spec->canonicalName, targetForceN, gripForceN, gripAdc);
 
   gripState = GRIP_HOLDING;
@@ -582,7 +603,8 @@ void executeClosedLoopGrasp(const ObjectClassSpec* spec, float targetForceN) {
   lastTelemMs = millis();
   emitForceTelemetry("HOLDING", spec->canonicalName, targetForceN, gripForceN, gripAdc);
 
-  if (!moveArmSynchronized(POSE_PICK_LIFT, true)) return;
+  // Lift smoothly with gentler step delay to reduce slip on light/smooth objects
+  if (!moveArmSynchronized(POSE_PICK_LIFT, true, ARM_STEP_DELAY_MS + 6)) return;
 
 #if AUTO_PLACE_AFTER_LIFT
   unsigned long holdStart = millis();
@@ -606,6 +628,10 @@ void updateClosedLoopHold() {
   int adc = -1;
   float measuredN = readCalibratedForceN(&adc);
   if (measuredN < 0.0f) return;
+  if (measuredN > peakGripForceN) {
+    peakGripForceN = measuredN;
+    peakGripAdc = adc;
+  }
 
   if (activeSpec->isSoft && (now - lastAdjustMs >= ADJUST_MIN_MS)) {
     if (measuredN >= FORCE_MAX_SAFE_N || measuredN > (activeTargetForceN + FORCE_OVERSHOOT_N)) {
