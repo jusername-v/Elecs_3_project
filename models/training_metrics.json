@@ -1,0 +1,78 @@
+{
+  "coco_eval_metrics": {},
+  "tflite_test_metrics": {
+    "precision": 0.625,
+    "recall": 0.75,
+    "f1_score": 0.65,
+    "mAP50": 0.814071785884513,
+    "mAP50_95": 0.4874626668645438,
+    "object_id_accuracy_pct": 76.92307692307693,
+    "inference_time_ms": 35.4503083333384,
+    "inference_time_p95_ms": 38.86900500005481,
+    "fps": 28.20849936189621,
+    "per_class": {
+      "sponge": {
+        "gt_count": 3.0,
+        "precision_50": 0.5,
+        "recall_50": 1.0,
+        "f1_50": 0.6666666666666666,
+        "ap50": 0.9900990099009901,
+        "ap50_95": 0.6717533020548669
+      },
+      "calamansi": {
+        "gt_count": 3.0,
+        "precision_50": 1.0,
+        "recall_50": 0.6666666666666666,
+        "f1_50": 0.8,
+        "ap50": 0.8300000099321408,
+        "ap50_95": 0.2661633688123658
+      },
+      "sharpener": {
+        "gt_count": 4.0,
+        "precision_50": 0.6666666666666666,
+        "recall_50": 1.0,
+        "f1_50": 0.8,
+        "ap50": 0.9900990099009901,
+        "ap50_95": 0.8334983510693702
+      },
+      "eraser": {
+        "gt_count": 3.0,
+        "precision_50": 0.3333333333333333,
+        "recall_50": 0.3333333333333333,
+        "f1_50": 0.3333333333333333,
+        "ap50": 0.446089113803931,
+        "ap50_95": 0.1784356455215724
+      }
+    },
+    "confusion_matrix": {
+      "sponge": {
+        "sponge": 3,
+        "calamansi": 0,
+        "sharpener": 0,
+        "eraser": 0,
+        "missed_gt": 0
+      },
+      "calamansi": {
+        "sponge": 0,
+        "calamansi": 2,
+        "sharpener": 0,
+        "eraser": 0,
+        "missed_gt": 1
+      },
+      "sharpener": {
+        "sponge": 0,
+        "calamansi": 0,
+        "sharpener": 4,
+        "eraser": 0,
+        "missed_gt": 0
+      },
+      "eraser": {
+        "sponge": 1,
+        "calamansi": 0,
+        "sharpener": 0,
+        "eraser": 1,
+        "missed_gt": 1
+      }
+    }
+  }
+}

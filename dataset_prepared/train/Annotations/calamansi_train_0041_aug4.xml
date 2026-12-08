@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<annotation>
+  <folder>images</folder>
+  <filename>calamansi_train_0041_aug4.jpg</filename>
+  <size>
+    <width>576</width>
+    <height>474</height>
+    <depth>3</depth>
+  </size>
+  <segmented>0</segmented>
+  <object>
+    <name>calamansi</name>
+    <pose>Unspecified</pose>
+    <truncated>0</truncated>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>104</xmin>
+      <ymin>10</ymin>
+      <xmax>452</xmax>
+      <ymax>331</ymax>
+    </bndbox>
+  </object>
+</annotation>

@@ -1,0 +1,5 @@
+gt_class / pred_class,sponge,calamansi,sharpener,eraser,missed_gt
+sponge,3,0,0,0,0
+calamansi,0,2,0,0,1
+sharpener,0,0,4,0,0
+eraser,1,0,0,1,1

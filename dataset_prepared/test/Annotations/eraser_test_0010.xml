@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<annotation>
+  <folder>images</folder>
+  <filename>eraser_test_0010.jpg</filename>
+  <size>
+    <width>964</width>
+    <height>1280</height>
+    <depth>3</depth>
+  </size>
+  <segmented>0</segmented>
+  <object>
+    <name>eraser</name>
+    <pose>Unspecified</pose>
+    <truncated>0</truncated>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>168</xmin>
+      <ymin>116</ymin>
+      <xmax>620</xmax>
+      <ymax>1212</ymax>
+    </bndbox>
+  </object>
+</annotation>

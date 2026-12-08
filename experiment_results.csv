@@ -1,0 +1,12 @@
+trial_id,timestamp_iso,scene_type,object_class,compliance,confidence,target_force_n,measured_force_n,grip_force_error_n,detection_to_actuation_latency_ms,outcome,held_5s,slip_observed,damage_observed,servo_angle_deg,pwm_us,fsr_adc,notes
+1,2026-12-08T07:53:13+00:00,single,sharpener,HARD,0.9688,0.5,0.0,0.5,13.63,FAIL,0,0,0,45,1000,0,
+2,2026-12-08T07:53:32+00:00,single,sharpener,HARD,0.7891,0.5,0.0,0.5,13.63,FAIL,0,0,0,45,1000,0,
+3,2026-12-08T11:00:54+00:00,single,calamansi,SOFT,0.9883,0.5,0.0,0.5,13.66,SUCCESS,1,0,0,20,722,0,
+4,2026-12-08T11:01:18+00:00,single,calamansi,SOFT,0.8984,0.5,0.0,0.5,13.68,SUCCESS,1,0,0,20,722,2,
+5,2026-12-08T11:01:46+00:00,single,calamansi,SOFT,0.9336,0.5,0.0,0.5,13.66,SUCCESS,1,0,0,20,722,0,
+6,2026-12-08T11:04:20+00:00,single,sharpener,HARD,0.8203,0.5,0.0,0.5,13.61,SUCCESS,1,0,0,20,722,0,
+7,2026-12-08T11:07:04+00:00,single,sharpener,HARD,0.75,0.5,0.0,0.5,13.59,SUCCESS,1,0,0,20,722,0,
+8,2026-12-08T11:10:29+00:00,single,sharpener,HARD,0.9766,0.5,0.029,0.471,13.87,SUCCESS,1,0,0,20,722,222,
+9,2026-12-08T11:11:19+00:00,single,sharpener,HARD,0.9531,0.5,0.0,0.5,13.74,SUCCESS,1,0,0,20,722,0,
+10,2026-12-08T11:13:08+00:00,single,sponge,SOFT,0.8984,0.3,0.367,0.067,12.98,SUCCESS,1,0,0,20,722,1081,
+11,2026-12-08T11:15:59+00:00,single,sponge,SOFT,0.8516,0.3,0.0,0.3,13.22,SUCCESS,1,0,0,20,722,0,

@@ -1,0 +1,12 @@
+# Core Vision & Real-Time Inference (Windows Runtime)
+mediapipe>=0.10.18,<0.11.0
+
+# Computer Vision & Array Processing
+opencv-python>=4.9.0.80
+numpy>=1.26.4,<2.0.0
+
+# Telemetry & Experimental Evaluation (RRL Section 6 Metrics)
+pandas>=2.2.2
+
+# Host PC <-> ESP32 Serial Communication (115200 baud UART)
+pyserial==3.5

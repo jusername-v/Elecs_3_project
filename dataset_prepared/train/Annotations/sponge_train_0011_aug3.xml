@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<annotation>
+  <folder>images</folder>
+  <filename>sponge_train_0011_aug3.jpg</filename>
+  <size>
+    <width>722</width>
+    <height>591</height>
+    <depth>3</depth>
+  </size>
+  <segmented>0</segmented>
+  <object>
+    <name>sponge</name>
+    <pose>Unspecified</pose>
+    <truncated>0</truncated>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>64</xmin>
+      <ymin>59</ymin>
+      <xmax>650</xmax>
+      <ymax>499</ymax>
+    </bndbox>
+  </object>
+</annotation>

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<annotation>
+  <folder>images</folder>
+  <filename>sharpener_train_0057.jpg</filename>
+  <size>
+    <width>964</width>
+    <height>1280</height>
+    <depth>3</depth>
+  </size>
+  <segmented>0</segmented>
+  <object>
+    <name>sharpener</name>
+    <pose>Unspecified</pose>
+    <truncated>0</truncated>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>130</xmin>
+      <ymin>55</ymin>
+      <xmax>842</xmax>
+      <ymax>741</ymax>
+    </bndbox>
+  </object>
+</annotation>

@@ -1,0 +1,7 @@
+# Training Environment Dependencies (Linux / WSL2 / Google Colab, Python 3.10-3.11)
+# Note: mediapipe-model-maker is not distributed with native Windows wheels for
+# tensorflow-text/scann. Use requirements.txt for Windows runtime inference and
+# this file on Linux/WSL2/Colab to train and export `grip_force_detector.tflite`.
+-r requirements.txt
+mediapipe-model-maker==0.2.1.4
+tensorflow==2.15.1

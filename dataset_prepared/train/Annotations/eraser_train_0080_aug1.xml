@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<annotation>
+  <folder>images</folder>
+  <filename>eraser_train_0080_aug1.jpg</filename>
+  <size>
+    <width>652</width>
+    <height>367</height>
+    <depth>3</depth>
+  </size>
+  <segmented>0</segmented>
+  <object>
+    <name>eraser</name>
+    <pose>Unspecified</pose>
+    <truncated>0</truncated>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>141</xmin>
+      <ymin>45</ymin>
+      <xmax>523</xmax>
+      <ymax>333</ymax>
+    </bndbox>
+  </object>
+</annotation>
