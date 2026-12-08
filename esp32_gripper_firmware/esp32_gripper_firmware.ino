@@ -69,6 +69,7 @@ const JointLimits SERVO_LIMITS[6] = {
 
 const int NEUTRAL_ANGLE        = 90;
 const int GRIPPER_OPEN_ANGLE   = 20;
+const int HARD_OBJECT_GRIP_ANGLE = 60;
 const int ARM_STEP_DELAY_MS    = 16;
 const int GRIP_STEP_DELAY_MS   = 24;
 
@@ -422,42 +423,70 @@ bool closeGripUntilTargetForce(const ObjectClassSpec* spec, float targetForceN, 
   int adc = -1;
   bool targetReached = false;
 
-  while (currentPose.j[5] != safetyLimitAngle) {
-    if (checkEmergencyStop()) return false;
+  if (!spec->isSoft) {
+    // HARD objects (sharpener, eraser): always close smoothly to HARD_OBJECT_GRIP_ANGLE (60 deg)
+    int hardTargetAngle = clampJointAngle(5, HARD_OBJECT_GRIP_ANGLE);
+    while (currentPose.j[5] != hardTargetAngle) {
+      if (checkEmergencyStop()) return false;
 
-    measuredN = readCalibratedForceN(&adc);
-    if (measuredN >= 0.0f) {
-      if (measuredN >= (targetForceN - FORCE_DEADBAND_N)) {
-        targetReached = true;
-        break;
-      }
+      measuredN = readCalibratedForceN(&adc);
+      int nextAngle = (currentPose.j[5] < hardTargetAngle)
+        ? min(hardTargetAngle, currentPose.j[5] + 1)
+        : max(hardTargetAngle, currentPose.j[5] - 1);
+      if (nextAngle == currentPose.j[5]) break;
+      writeJointServo(5, nextAngle);
+      if (!safeDelay(stepDelay)) return false;
     }
 
-    int nextAngle = gripperStepTowardClose(currentPose.j[5]);
-    if (nextAngle == currentPose.j[5]) break;
-    writeJointServo(5, nextAngle);
-    if (!safeDelay(stepDelay)) return false;
-  }
-
-  measuredN = readCalibratedForceN(&adc);
-  if (measuredN >= FORCE_MAX_SAFE_N) {
-    int backOff = gripperStepTowardOpen(currentPose.j[5]);
-    writeJointServo(5, backOff);
-    safeDelay(60);
     measuredN = readCalibratedForceN(&adc);
+    targetReached = (currentPose.j[5] == hardTargetAngle);
+    if (measuredN >= FORCE_MAX_SAFE_N) {
+      Serial.print("WARN,reason=HIGH_FORCE_ON_HARD_GRIP,angle=");
+      Serial.print(currentPose.j[5]);
+      Serial.print(",measured_n=");
+      Serial.print(measuredN, 3);
+      Serial.print(",adc=");
+      Serial.println(adc);
+    }
+  } else {
+    // SOFT objects (sponge, calamansi): closed-loop FSR feedback stopping at targetForceN
+    while (currentPose.j[5] != safetyLimitAngle) {
+      if (checkEmergencyStop()) return false;
+
+      measuredN = readCalibratedForceN(&adc);
+      if (measuredN >= 0.0f) {
+        if (measuredN >= (targetForceN - FORCE_DEADBAND_N)) {
+          targetReached = true;
+          break;
+        }
+      }
+
+      int nextAngle = gripperStepTowardClose(currentPose.j[5]);
+      if (nextAngle == currentPose.j[5]) break;
+      writeJointServo(5, nextAngle);
+      if (!safeDelay(stepDelay)) return false;
+    }
+
+    measuredN = readCalibratedForceN(&adc);
+    if (measuredN >= FORCE_MAX_SAFE_N) {
+      int backOff = gripperStepTowardOpen(currentPose.j[5]);
+      writeJointServo(5, backOff);
+      safeDelay(60);
+      measuredN = readCalibratedForceN(&adc);
+    }
+
+    if (!targetReached) {
+      Serial.print("WARN,reason=SAFETY_LIMIT_BEFORE_TARGET_FORCE,target_n=");
+      Serial.print(targetForceN, 2);
+      Serial.print(",measured_n=");
+      Serial.print(measuredN, 3);
+      Serial.print(",adc=");
+      Serial.println(adc);
+    }
   }
 
   if (outForceN) *outForceN = measuredN;
   if (outAdc) *outAdc = adc;
-
-  if (!targetReached) {
-    Serial.print("WARN,reason=SAFETY_LIMIT_BEFORE_TARGET_FORCE,target_n=");
-    Serial.print(targetForceN, 2);
-    Serial.print(",measured_n=");
-    Serial.print(measuredN, 3);
-    Serial.print(",adc=");
-    Serial.println(adc);
-  }
   return true;
 }
 
@@ -578,7 +607,7 @@ void updateClosedLoopHold() {
   float measuredN = readCalibratedForceN(&adc);
   if (measuredN < 0.0f) return;
 
-  if (now - lastAdjustMs >= ADJUST_MIN_MS) {
+  if (activeSpec->isSoft && (now - lastAdjustMs >= ADJUST_MIN_MS)) {
     if (measuredN >= FORCE_MAX_SAFE_N || measuredN > (activeTargetForceN + FORCE_OVERSHOOT_N)) {
       int openStep = gripperStepTowardOpen(currentPose.j[5]);
       if (openStep != currentPose.j[5] && openStep != GRIPPER_OPEN_ANGLE) {
@@ -591,6 +620,12 @@ void updateClosedLoopHold() {
         writeJointServo(5, closeStep);
         lastAdjustMs = now;
       }
+    }
+  } else if (!activeSpec->isSoft) {
+    // Keep HARD objects firmly gripped at HARD_OBJECT_GRIP_ANGLE (60 deg)
+    int hardTargetAngle = clampJointAngle(5, HARD_OBJECT_GRIP_ANGLE);
+    if (currentPose.j[5] != hardTargetAngle) {
+      writeJointServo(5, hardTargetAngle);
     }
   }
 

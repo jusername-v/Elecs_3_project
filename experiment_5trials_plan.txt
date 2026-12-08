@@ -1,0 +1,91 @@
+================================================================================
+5-ATTEMPT PER ITEM EXPERIMENTAL DATA COLLECTION SHEET (20 TRIALS TOTAL)
+Project: MediaPipe for Grip-Force Selection in Robotic Gripping
+Date: 2026-12-08
+Hardware: ESP32 on COM5 (115200 baud) | USB Webcam Index 1
+================================================================================
+
+1. PRE-RUN CHECKLIST
+--------------------
+[ ] 1. Open esp32_gripper_firmware/esp32_gripper_firmware.ino in Arduino IDE
+       and upload to COM5 (includes HARD = 60 deg grip & calibrated drop poses).
+[ ] 2. Close Arduino IDE Serial Monitor so COM5 is available.
+[ ] 3. Power external 5V-6V servo PSU and verify object placement zone.
+[ ] 4. Run the controller into a clean CSV for this 20-trial dataset:
+
+       .\run.bat --port COM5 --camera 1 --results-csv experiment_results_5trials.csv --require-trial-log
+
+       (Note: --require-trial-log ensures the controller waits for you to press
+       [S], [L], [D], or [F] after each attempt so all 20 trials are recorded.)
+[ ] 5. Click inside the OpenCV window and press [A] to ARM auto-pick.
+[ ] 6. After each pick-and-place finishes, log the outcome key:
+       [S] = SUCCESS (held & placed cleanly, no damage)
+       [L] = SLIP    (object slipped/dropped before designated spot)
+       [D] = DAMAGE  (soft object crushed/deformed)
+       [F] = FAIL    (failed to grasp/pick up)
+[ ] 7. Press [Q] when finished to save and print the summary report.
+
+
+2. TEST DESIGN (4 ITEMS x 5 ATTEMPTS = 20 TRIALS)
+-------------------------------------------------
+- sponge    : SOFT | Target Force = 0.30 N (FSR closed-loop) | Soft Drop {120,90,25,45,125,20}
+- calamansi : SOFT | Target Force = 0.50 N (FSR closed-loop) | Soft Drop {120,90,25,45,125,20}
+- sharpener : HARD | Target Force = 0.50 N / Grip = 60 deg  | Hard Drop {140,90,25,45,125,20}
+- eraser    : HARD | Target Force = 0.50 N / Grip = 60 deg  | Hard Drop {140,90,25,45,125,20}
+
+
+3. TRIAL LOG SHEET (FILL OR CHECK AGAINST experiment_results_5trials.csv)
+--------------------------------------------------------------------------------
+ITEM 1: SPONGE (SOFT | Target: 0.30 N | Drop: Soft Pose)
+--------------------------------------------------------------------------------
+Trial | Att | Conf   | Latency(ms) | Meas.Force(N) | ADC  | Angle | Outcome(S/L/D/F) | Notes
+  1   | 1/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  2   | 2/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  3   | 3/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  4   | 4/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  5   | 5/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+
+--------------------------------------------------------------------------------
+ITEM 2: CALAMANSI (SOFT | Target: 0.50 N | Drop: Soft Pose)
+--------------------------------------------------------------------------------
+Trial | Att | Conf   | Latency(ms) | Meas.Force(N) | ADC  | Angle | Outcome(S/L/D/F) | Notes
+  6   | 1/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  7   | 2/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  8   | 3/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+  9   | 4/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 10   | 5/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+
+--------------------------------------------------------------------------------
+ITEM 3: SHARPENER (HARD | Target: 0.50 N / Grip 60 deg | Drop: Hard Pose)
+--------------------------------------------------------------------------------
+Trial | Att | Conf   | Latency(ms) | Meas.Force(N) | ADC  | Angle | Outcome(S/L/D/F) | Notes
+ 11   | 1/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 12   | 2/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 13   | 3/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 14   | 4/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 15   | 5/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+
+--------------------------------------------------------------------------------
+ITEM 4: ERASER (HARD | Target: 0.50 N / Grip 60 deg | Drop: Hard Pose)
+--------------------------------------------------------------------------------
+Trial | Att | Conf   | Latency(ms) | Meas.Force(N) | ADC  | Angle | Outcome(S/L/D/F) | Notes
+ 16   | 1/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 17   | 2/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 18   | 3/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 19   | 4/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+ 20   | 5/5 |        |             |               |      |       | [ ]S [ ]L [ ]D [ ]F |
+
+
+4. PER-ITEM & OVERALL SUMMARY (COMPUTE AFTER RUN WITH evaluate_grasping.py)
+--------------------------------------------------------------------------------
+Command to generate summary after collecting all 20 trials:
+  .\.venv\Scripts\python.exe evaluate_grasping.py --csv experiment_results_5trials.csv --summary-out experiment_summary_5trials.csv
+
+Item      | Attempts | Success(%) | Slip(%) | Damage(%) | Mean Lat(ms) | Mean Force Err(N)
+----------|----------|------------|---------|-----------|--------------|------------------
+sponge    |    5     |            |         |           |              |
+calamansi |    5     |            |         |           |              |
+sharpener |    5     |            |         |           |              |
+eraser    |    5     |            |         |           |              |
+OVERALL   |   20     |            |         |           |              |
+================================================================================

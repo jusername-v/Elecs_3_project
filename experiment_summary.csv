@@ -1,6 +1,7 @@
 group,segment,attempts,grasp_success_rate_pct,slip_rate_pct,object_damage_rate_pct,mean_latency_ms,p95_latency_ms,mean_force_error_n,max_force_error_n
-OVERALL,ALL,11,81.82,0.0,0.0,13.57,13.8,0.4398,0.5
-SCENE,single,11,81.82,0.0,0.0,13.57,13.8,0.4398,0.5
-CLASS,sponge,2,100.0,0.0,0.0,13.1,13.21,0.1835,0.3
-CLASS,calamansi,3,100.0,0.0,0.0,13.67,13.68,0.5,0.5
-CLASS,sharpener,6,66.67,0.0,0.0,13.68,13.84,0.4952,0.5
+OVERALL,ALL,17,64.71,11.76,0.0,13.13,13.86,0.4529,0.5
+SCENE,single,17,64.71,11.76,0.0,13.13,13.86,0.4529,0.5
+CLASS,sponge,4,50.0,25.0,0.0,12.35,12.66,0.3,0.3
+CLASS,calamansi,4,100.0,0.0,0.0,13.63,13.7,0.5,0.5
+CLASS,sharpener,6,66.67,0.0,0.0,13.7,13.88,0.5,0.5
+CLASS,eraser,3,33.33,33.33,0.0,12.38,12.75,0.5,0.5

@@ -112,6 +112,7 @@ class Esp32Bridge:
         self.baud = baud
         self.ser: Optional[serial.Serial] = None
         self.busy = False
+        self.busy_since = 0.0
         self.holding = False
         self.live_force_n: Optional[float] = None
         self.live_adc: Optional[int] = None
@@ -186,6 +187,7 @@ class Esp32Bridge:
 
         self.send_raw(payload)
         self.busy = True
+        self.busy_since = time.perf_counter()
         deadline = time.perf_counter() + ack_timeout_s
         while time.perf_counter() < deadline:
             for line in self.read_lines():
@@ -195,10 +197,12 @@ class Esp32Bridge:
                     return latency_ms, parse_kv_telemetry(line)
                 if line.startswith("ERROR:"):
                     self.busy = False
+                    self.busy_since = 0.0
                     raise RuntimeError(line)
             time.sleep(0.002)
 
         self.busy = False
+        self.busy_since = 0.0
         raise TimeoutError(f"ESP32 ACK timeout after {ack_timeout_s:.1f}s for {payload}")
 
 
@@ -264,6 +268,7 @@ def draw_hud(
     bridge: Esp32Bridge,
     latched_same_object: bool,
     pending_trial: Optional[PendingTrial],
+    status_hint: str,
 ) -> None:
     """Renders bounding boxes, center coords, target/measured force, and controls."""
     h, w = frame.shape[:2]
@@ -281,15 +286,16 @@ def draw_hud(
         cv2.rectangle(frame, (x1, max(0, y1 - th - 10)), (x1 + tw + 8, y1), det.bgr_color, -1)
         cv2.putText(frame, tag, (x1 + 4, max(16, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (15, 15, 15), 2)
 
-    cv2.rectangle(frame, (0, 0), (w, 84), (20, 22, 26), -1)
+    cv2.rectangle(frame, (0, 0), (w, 86), (20, 22, 26), -1)
     lock_txt = "ARMED" if armed else "SAFE-LOCK"
-    mode_txt = "PAUSED" if paused else ("HOLDING" if bridge.holding else "AUTO")
+    mode_txt = "PAUSED" if paused else ("HOLDING" if bridge.holding else ("BUSY" if bridge.busy else "AUTO"))
     stab_txt = "LATCHED" if latched_same_object else f"{stable_cls or '-'} ({stable_count}/{required_frames})"
     top_line = (
         f"FPS: {fps:.1f} ({infer_ms:.1f}ms) | Gate: {stab_txt} | "
         f"Scene: {scene_type.upper()} | {lock_txt}/{mode_txt}"
     )
-    cv2.putText(frame, top_line, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (240, 240, 240), 1)
+    top_color = (120, 255, 140) if armed else (240, 220, 130)
+    cv2.putText(frame, top_line, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.54, top_color, 1)
 
     fsr_txt = (
         f"FSR Force: {bridge.live_force_n:.3f} N (ADC={bridge.live_adc})"
@@ -298,16 +304,8 @@ def draw_hud(
     )
     cv2.putText(frame, f"{fsr_txt} | ESP32: {bridge.last_status[:64]}", (12, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (120, 230, 255), 1)
 
-    if latched_same_object:
-        cv2.putText(
-            frame,
-            "Anti-Repeat Latch Active: remove object or press [N] for next item",
-            (12, 74),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.46,
-            (0, 210, 255),
-            1,
-        )
+    hint_color = (0, 210, 255) if (latched_same_object or not armed or bridge.busy) else (160, 255, 180)
+    cv2.putText(frame, status_hint, (12, 74), cv2.FONT_HERSHEY_SIMPLEX, 0.46, hint_color, 1)
 
     cv2.rectangle(frame, (0, h - 48), (w, h), (20, 22, 26), -1)
     if bridge.holding:
@@ -315,14 +313,50 @@ def draw_hud(
         cv2.putText(frame, prompt, (12, h - 17), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (0, 255, 160), 2)
     elif pending_trial is not None:
         prompt = (
-            f"LOG TRIAL [{pending_trial.object_class} @ {pending_trial.target_force_n:.1f}N, "
-            f"Lat {pending_trial.detection_to_actuation_latency_ms:.1f}ms]: "
-            "[S] Success  [L] Slip  [D] Damage  [F] Fail"
+            f"LOG LAST TRIAL [{pending_trial.object_class}]: "
+            "[S] Success  [L] Slip  [D] Damage  [F] Fail  |  [A] Arm/Lock  [N] Next"
         )
-        cv2.putText(frame, prompt, (12, h - 17), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (0, 255, 255), 2)
+        cv2.putText(frame, prompt, (12, h - 17), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 255, 255), 2)
     else:
         keys = "[A] Arm/Lock  [R] Release  [N] Next  [M] Scene  [H] Home  [O] Open  [SPACE] Pause  [!] E-Stop  [Q] Quit"
         cv2.putText(frame, keys, (12, h - 17), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (210, 210, 210), 1)
+
+
+def build_status_hint(
+    armed: bool,
+    paused: bool,
+    bridge: Esp32Bridge,
+    require_trial_log: bool,
+    pending_trial: Optional[PendingTrial],
+    top: Optional[DetectionItem],
+    latched_same_object: bool,
+    conf_threshold: float,
+    stable_count: int,
+    required_frames: int,
+    cooldown_remaining_s: float,
+) -> str:
+    """Returns a clear one-line HUD status showing what is active or blocking dispatch."""
+    if not armed:
+        return "SAFE-LOCKED: Focus this window and press [A] to Arm Auto-Pick"
+    if paused:
+        return "PAUSED: Press [SPACE] to Resume"
+    if bridge.holding:
+        return "HOLDING OBJECT: Waiting for place/release ([R] Release)"
+    if bridge.busy:
+        return "ESP32 BUSY: Executing pick/place... ([H] Home / [!] E-Stop if stuck)"
+    if require_trial_log and pending_trial is not None:
+        return "WAIT LOG: Press [S] Success, [L] Slip, [D] Damage, or [F] Fail"
+    if top is None:
+        return "ARMED & READY: Place sponge, calamansi, sharpener, or eraser in view"
+    if latched_same_object:
+        return "Anti-Repeat Latch Active: remove object or press [N] for next item"
+    if top.confidence < conf_threshold:
+        return f"LOW CONFIDENCE ({top.display_name} {top.confidence:.2f} < {conf_threshold:.2f})"
+    if cooldown_remaining_s > 0.0:
+        return f"COOLDOWN: Next trigger ready in {cooldown_remaining_s:.1f}s"
+    if stable_count < required_frames:
+        return f"STABILIZING {top.display_name}: {stable_count}/{required_frames} frames"
+    return f"DISPATCHING: {top.display_name} ({top.compliance})"
 
 
 def run_controller(args: argparse.Namespace) -> None:
@@ -375,7 +409,7 @@ def run_controller(args: argparse.Namespace) -> None:
 
                 for line in bridge.read_lines():
                     bridge.last_status = line
-                    if line.startswith("FORCE,"):
+                    if line.startswith("FORCE,") or line.startswith("DONE,"):
                         kv = parse_kv_telemetry(line)
                         if "measured_n" in kv:
                             try:
@@ -393,20 +427,29 @@ def run_controller(args: argparse.Namespace) -> None:
                                     pending_trial.fsr_adc = bridge.live_adc
                             except ValueError:
                                 pass
-                        if kv.get("stage") == "HOLDING":
-                            bridge.holding = True
-                            bridge.busy = False
-                    elif line.startswith("DONE,"):
-                        bridge.busy = False
-                        bridge.holding = False
-                        kv = parse_kv_telemetry(line)
-                        if pending_trial is not None and "measured_n" in kv:
+                        if pending_trial is not None and "angle" in kv:
                             try:
-                                val = float(kv["measured_n"])
-                                if val >= 0:
-                                    pending_trial.measured_force_n = val
+                                pending_trial.servo_angle_deg = int(kv["angle"])
                             except ValueError:
                                 pass
+                        if pending_trial is not None and "pwm_us" in kv:
+                            try:
+                                pending_trial.pwm_us = int(kv["pwm_us"])
+                            except ValueError:
+                                pass
+                        if line.startswith("FORCE,") and kv.get("stage") == "HOLDING":
+                            bridge.holding = True
+                            bridge.busy = False
+                        elif line.startswith("DONE,"):
+                            bridge.busy = False
+                            bridge.busy_since = 0.0
+                            bridge.holding = False
+
+                if bridge.busy and bridge.busy_since > 0.0 and (time.perf_counter() - bridge.busy_since) > 20.0:
+                    bridge.busy = False
+                    bridge.holding = False
+                    bridge.busy_since = 0.0
+                    bridge.last_status = "WARN: ESP32 busy timeout cleared"
 
                 h, w = frame.shape[:2]
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -443,16 +486,19 @@ def run_controller(args: argparse.Namespace) -> None:
                     stable_cls = None
                     stable_count = 0
 
+                cooldown_remaining_s = max(0.0, args.cooldown - (time.perf_counter() - last_dispatch_time))
+                trial_gate_ok = True if not args.require_trial_log else (pending_trial is None)
+
                 ready_to_dispatch = (
                     not paused
                     and armed
                     and not bridge.busy
                     and not bridge.holding
-                    and pending_trial is None
+                    and trial_gate_ok
                     and top is not None
                     and not latched_same_object
                     and stable_count >= args.stable_frames
-                    and (time.perf_counter() - last_dispatch_time) >= args.cooldown
+                    and cooldown_remaining_s <= 0.0
                 )
 
                 if ready_to_dispatch and top is not None:
@@ -488,6 +534,19 @@ def run_controller(args: argparse.Namespace) -> None:
                 fps_inst = 1.0 / loop_dt
                 fps_ema = fps_inst if fps_ema == 0.0 else (0.85 * fps_ema + 0.15 * fps_inst)
 
+                status_hint = build_status_hint(
+                    armed=armed,
+                    paused=paused,
+                    bridge=bridge,
+                    require_trial_log=args.require_trial_log,
+                    pending_trial=pending_trial,
+                    top=top,
+                    latched_same_object=latched_same_object,
+                    conf_threshold=args.conf,
+                    stable_count=stable_count,
+                    required_frames=args.stable_frames,
+                    cooldown_remaining_s=cooldown_remaining_s,
+                )
                 draw_hud(
                     frame,
                     detections,
@@ -502,39 +561,53 @@ def run_controller(args: argparse.Namespace) -> None:
                     bridge,
                     latched_same_object,
                     pending_trial,
+                    status_hint,
                 )
                 cv2.imshow("MediaPipe Grip-Force Controller", frame)
 
                 key = cv2.waitKey(1) & 0xFF
-                if key in (ord("q"), 27):
+                key_char = chr(key).lower() if 32 <= key <= 126 else ""
+                if key == 27 or key_char == "q":
                     break
                 elif key == ord(" "):
                     paused = not paused
-                elif key == ord("n"):
+                elif key_char == "n":
                     last_gripped_signature = None
                     stable_count = 0
-                elif key == ord("m"):
+                    bridge.last_status = "Latch cleared ([N])"
+                elif key_char == "m":
                     scene_type = "multi" if scene_type == "single" else "single"
-                elif key == ord("a"):
+                elif key_char == "a":
                     armed = not armed
                     bridge.send_raw("UNLOCK_AUTO" if armed else "LOCK_AUTO")
-                elif key == ord("r"):
+                    if armed:
+                        last_gripped_signature = None
+                        stable_count = 0
+                        last_dispatch_time = 0.0
+                        if bridge.busy and not bridge.holding and bridge.busy_since > 0.0 and (time.perf_counter() - bridge.busy_since) > 12.0:
+                            bridge.busy = False
+                            bridge.busy_since = 0.0
+                    bridge.last_status = "ARMED (auto-pick ON)" if armed else "SAFE-LOCK (auto-pick OFF)"
+                    print(f"[CTRL] {bridge.last_status}")
+                elif key_char == "r":
                     bridge.send_raw("RELEASE")
                     bridge.holding = False
-                elif key == ord("h"):
+                elif key_char == "h":
                     bridge.busy = False
+                    bridge.busy_since = 0.0
                     bridge.holding = False
                     bridge.send_raw("HOME")
-                elif key == ord("o"):
+                elif key_char == "o":
                     bridge.holding = False
                     bridge.send_raw("OPEN")
-                elif key == ord("!"):
+                elif key_char == "!":
                     bridge.busy = False
+                    bridge.busy_since = 0.0
                     bridge.holding = False
                     bridge.send_raw("!")
-                elif not bridge.holding and pending_trial is not None and key in (ord("s"), ord("l"), ord("d"), ord("f")):
-                    outcome_map = {ord("s"): "SUCCESS", ord("l"): "SLIP", ord("d"): "DAMAGE", ord("f"): "FAIL"}
-                    row = logger.log_trial(pending_trial, outcome_map[key])
+                elif not bridge.holding and pending_trial is not None and key_char in ("s", "l", "d", "f"):
+                    outcome_map = {"s": "SUCCESS", "l": "SLIP", "d": "DAMAGE", "f": "FAIL"}
+                    row = logger.log_trial(pending_trial, outcome_map[key_char])
                     bridge.last_status = f"Logged #{row['trial_id']}: {row['object_class']} -> {row['outcome']}"
                     pending_trial = None
     finally:
@@ -560,6 +633,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--packet-format", choices=("bracket", "json"), default="bracket")
     parser.add_argument("--results-csv", type=Path, default=DEFAULT_RESULTS_CSV)
     parser.add_argument("--arm-on-start", action="store_true", help="Unlock ESP32 auto-actuation immediately.")
+    parser.add_argument(
+        "--require-trial-log",
+        action="store_true",
+        help="Block next auto-pick until [S]/[L]/[D]/[F] outcome is logged.",
+    )
     parser.add_argument("--simulate", action="store_true", help="Run without ESP32 hardware connected.")
     return parser
 
